@@ -1,7 +1,7 @@
 --- Java / jdtls configuration for the `feat/java` branch.
 ---
 --- This file overrides the `mfussenegger/nvim-jdtls` spec that comes from
---- the LazyVim `lang.java` extra. Two things are adjusted:
+--- the LazyVim `lang.java` extra:
 ---
 ---  1. The JVM that RUNS jdtls is forced to a JDK 21+, because jdtls
 ---     refuses to start on anything older
@@ -14,6 +14,8 @@
 ---  2. The JDK the PROJECT is analyzed against is declared through
 ---     `settings.java.configuration.runtimes`, so completion and
 ---     diagnostics use the right platform classes and language level.
+---
+---  3. Each project root gets its own persistent JDT LS workspace.
 ---
 --- Because lazy.nvim merges duplicate plugin specs key by key, the `opts`
 --- function below receives the extra's already-computed options and only
@@ -74,6 +76,22 @@ return {
         opts.settings.java = opts.settings.java or {}
         opts.settings.java.configuration = opts.settings.java.configuration or {}
         opts.settings.java.configuration.runtimes = runtimes
+      end
+
+      -- Keep using LazyVim's root detection and command builder. Only change
+      -- the directory key: basenames collide, and Windows cache lives in Temp.
+      local state_dir = vim.fs.joinpath(vim.fn.stdpath("state"), "jdtls")
+      opts.project_name = function(root_dir)
+        if root_dir then
+          local canonical_root = vim.uv.fs_realpath(root_dir) or root_dir
+          return vim.fn.sha256(vim.fs.normalize(canonical_root, { expand_env = false }))
+        end
+      end
+      opts.jdtls_config_dir = function(project_key)
+        return vim.fs.joinpath(state_dir, project_key, "config")
+      end
+      opts.jdtls_workspace_dir = function(project_key)
+        return vim.fs.joinpath(state_dir, project_key, "workspace")
       end
 
       return opts

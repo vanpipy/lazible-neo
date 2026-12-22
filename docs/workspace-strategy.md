@@ -27,9 +27,9 @@ The branches differ in exactly three **configuration** files:
 | `lua/plugins/lsp.lua` | `jdtls = { enabled = false }` | `jdtls = { enabled = true }` |
 | `lua/config/lazy.lua` | no Java import | adds `{ import = "plugins.java" }` |
 
-Plus three files that only exist on `feat/java`:
-`lua/java/jdk.lua`, `lua/plugins/java/jdtls.lua` and `tests/probe_java.lua`,
-which needs the Java modules to resolve a JDK.
+The Java-only files on `feat/java` are `lua/java/jdk.lua`,
+`lua/plugins/java/jdtls.lua`, `tests/probe_java.lua`, and
+`tests/java_workspace.lua`.
 
 The general-purpose probe lives on both branches:
 `tests/probe_branch.sh` and `tests/probe.lua`.
@@ -385,6 +385,23 @@ The Java side is verified by starting Neovim against a real `.java` file and
 checking the attached LSP clients, the `lsp.log` launch attempts, the
 diagnostics, and the spawned processes.
 
+### JDT LS workspace reuse (`feat/java`)
+
+The Java extra stores JDT LS configuration and workspace metadata under
+`stdpath("state")/jdtls/<project-key>/`. The key is derived from the full
+canonical project root, so two checkouts with the same folder name do not
+share metadata. This keeps the workspace out of the default Neovim cache,
+which lives under Temp on Windows. The first launch after upgrading uses a
+new workspace and can reimport once. Maven settings and its local artifact
+repository are unchanged.
+
+From the checkout root, run `nvim --headless -u NONE -l tests/java_workspace.lua`
+to check the workspace paths without starting JDT LS. To verify actual reuse,
+open the same Java file in an unchanged Maven checkout in two separate Neovim
+sessions. Let import finish and quit normally between launches. Compare the
+JDT LS `-data` argument and check the logs for actual artifact transfers, since
+a Maven import progress message alone does not mean artifacts were downloaded.
+
 ### Probing a branch
 
 `tests/probe_branch.sh` runs a real Neovim session against a checkout and
@@ -415,10 +432,9 @@ the checkout under test. Without that, Neovim loads the live
 `~/.config/nvim`, which is a **separate clone** of this repository and would
 silently measure the wrong configuration.
 
-The sandbox is removed on exit. jdtls keeps writing into its workspace cache
-while it shuts down, so the removal is retried a few times before it gives
-up and prints a warning. A leftover sandbox is harmless: it holds only a
-jdtls workspace cache, and the next run creates its own.
+The sandbox is removed on exit. JDT LS can still be writing workspace metadata
+while it shuts down, so cleanup retries before giving up and printing a warning.
+The next run creates its own sandbox; this probe does not test workspace reuse.
 
 ### Acceptance evidence
 
